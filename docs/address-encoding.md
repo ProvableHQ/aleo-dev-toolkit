@@ -20,13 +20,18 @@ const { commitmentHex } = await requestAddressEncoding({
 A wallet connection with address access is required. The request accepts
 `network` (`Network.MAINNET` or `Network.TESTNET`) and optional `recipient`.
 No destination program, source chain, asset, amount, depositor, or bridge-specific
-grant is needed for issuance. The adapter forwards the request unchanged; the
+grant is needed for issuance. The adapter forwards a shallow copy of the request; the
 wallet validates its schema, recipient address, network, and access permissions.
 
 The response contains only `commitmentHex`: 64 lowercase hex characters without
 `0x`, encoding the canonical 32-byte little-endian commitment field. The wallet
-retains the private nonce. The Shield adapter validates the commitment format
-and excludes extra provider response fields.
+retains the private nonce. The Shield adapter validates the commitment's hex format
+and excludes extra provider response fields; it does not range-check the field value.
+Canonical field construction remains the wallet's responsibility.
+
+With an explicit `recipient`, the issuing wallet still keeps the nonce and must
+run `claim_private` for that recipient. The recipient cannot claim alone using
+only the encoding.
 
 Every successful request issues a fresh commitment. Save the returned encoding
 before starting a deposit; calling this method again requests a new identity.
@@ -36,6 +41,18 @@ private nonce in a later transaction.
 Check `supportsAddressEncoding` before requesting an encoding. Older providers
 without the method report `false`; the adapter does not substitute USDCx mint
 preparation for generic address encoding.
+
+Over the Shield relay (desktop QR pairing or mobile relay),
+`supportsAddressEncoding` means the call can be attempted. The first call determines
+whether the paired wallet supports it; an older app's JSON-RPC 4200 response becomes
+`WalletFeatureNotAvailableError`. The relay facade also exposes
+`prepareShieldedUsdcxMint` with the same unsupported-method handling. Either call
+can require **Address Encoding Allowance** approval, so on the same device the
+adapter wakes the phone app even when an existing allowance might answer silently.
+
+Wallet rollout requires Shield extension builds containing #1175 and mobile builds
+containing #1477. Older injected providers report `supportsAddressEncoding === false`;
+older relay wallets reject the attempted call as described above.
 
 ## Hyperlane recipient example
 

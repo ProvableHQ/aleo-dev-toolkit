@@ -765,7 +765,7 @@ export class ShieldWalletAdapter extends BaseAleoWalletAdapter {
     }
   }
 
-  /** Discovered from the actual provider, including when it changes after pairing. */
+  /** Provider capability; over the relay, the first call determines wallet support. */
   get supportsAddressEncoding(): boolean {
     return providerHasMethod(this.discoverableProvider, 'requestAddressEncoding');
   }
@@ -783,8 +783,11 @@ export class ShieldWalletAdapter extends BaseAleoWalletAdapter {
     try {
       return await call(wallet);
     } catch (error) {
-      this.emit('error', error instanceof Error ? error : new Error(String(error)));
-      throw error;
+      const mapped = isUnsupportedMethod(error)
+        ? new WalletFeatureNotAvailableError(feature)
+        : error;
+      this.emit('error', mapped instanceof Error ? mapped : new Error(String(mapped)));
+      throw mapped;
     }
   }
 
@@ -792,7 +795,7 @@ export class ShieldWalletAdapter extends BaseAleoWalletAdapter {
     return this.callOptionalProviderMethod(
       'requestAddressEncoding',
       ADDRESS_ENCODING_FEATURE,
-      async wallet => addressEncoding(await wallet.requestAddressEncoding(request)),
+      async wallet => addressEncoding(await wallet.requestAddressEncoding({ ...request })),
     );
   }
 
