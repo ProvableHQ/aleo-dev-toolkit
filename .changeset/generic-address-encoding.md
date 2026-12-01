@@ -15,8 +15,12 @@ Forward address encoding and shielded USDCx mint preparation over the Shield rel
 wake the mobile app for allowance approval, and map unsupported-method (4200)
 responses to WalletFeatureNotAvailableError. Relay capabilities indicate that a
 call can be attempted; the paired wallet determines support on the first call.
-Address encoding requires Shield extension builds containing #1175 or mobile
-builds containing #1477.
+Dapps using XReserve over a relay pairing now see supportsShieldedUsdcxMint report
+true, enabling USDCx preparation attempts with the same unsupported-method handling.
+Address encoding requires Shield extension builds containing
+[ProvableHQ/shield-extension#1259](https://github.com/ProvableHQ/shield-extension/pull/1259)
+or mobile builds containing
+[ProvableHQ/shield-mobile#1477](https://github.com/ProvableHQ/shield-mobile/pull/1477).
 
 prepareShieldedUsdcxMint validates requestId before checking the connection. A
 disconnected call with an invalid requestId now throws WalletInputRequestInvalidError

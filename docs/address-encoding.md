@@ -46,12 +46,17 @@ Over the Shield relay (desktop QR pairing or mobile relay),
 `supportsAddressEncoding` means the call can be attempted. The first call determines
 whether the paired wallet supports it; an older app's JSON-RPC 4200 response becomes
 `WalletFeatureNotAvailableError`. The relay facade also exposes
-`prepareShieldedUsdcxMint` with the same unsupported-method handling. Either call
+`prepareShieldedUsdcxMint` with the same unsupported-method handling.
+`supportsShieldedUsdcxMint` now reports `true` over relay pairings, enabling USDCx
+preparation attempts for dapps using XReserve. Either call
 can require **Address Encoding Allowance** approval, so on the same device the
 adapter wakes the phone app even when an existing allowance might answer silently.
 
-Wallet rollout requires Shield extension builds containing #1175 and mobile builds
-containing #1477. Older injected providers report `supportsAddressEncoding === false`;
+Wallet rollout requires Shield extension builds containing
+[ProvableHQ/shield-extension#1259](https://github.com/ProvableHQ/shield-extension/pull/1259)
+and mobile builds containing
+[ProvableHQ/shield-mobile#1477](https://github.com/ProvableHQ/shield-mobile/pull/1477).
+Older injected providers report `supportsAddressEncoding === false`;
 older relay wallets reject the attempted call as described above.
 
 ## Hyperlane recipient example
