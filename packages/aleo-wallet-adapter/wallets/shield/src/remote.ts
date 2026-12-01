@@ -1,7 +1,11 @@
 import {
+  AddressEncoding,
+  AddressEncodingRequest,
   BalancesResult,
   GetBalancesParams,
   Network,
+  PreparedShieldedUsdcxMint,
+  PrepareShieldedUsdcxMintRequest,
   TransactionOptions,
   TransactionStatusResponse,
   TxHistoryResult,
@@ -251,6 +255,16 @@ export class RemoteShieldWallet extends EventEmitter<ShieldWalletEvents> impleme
 
   async transitionViewKeys(transactionId: string): Promise<string[]> {
     return this.request('transitionViewKeys', [transactionId]);
+  }
+
+  async requestAddressEncoding(request: AddressEncodingRequest): Promise<AddressEncoding> {
+    return this.request('requestAddressEncoding', [request]);
+  }
+
+  async prepareShieldedUsdcxMint(
+    request: PrepareShieldedUsdcxMintRequest,
+  ): Promise<PreparedShieldedUsdcxMint> {
+    return this.request('prepareShieldedUsdcxMint', [request]);
   }
 
   async requestTransactionHistory(program: string): Promise<TxHistoryResult> {

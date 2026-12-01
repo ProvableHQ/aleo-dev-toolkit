@@ -137,6 +137,11 @@ export function needsApproval(
     case 'executeDeployment':
     case 'switchNetwork':
       return true;
+    // Either call can open Address Encoding Allowance on first use or after
+    // the allowance runs out. The dapp cannot tell, so always wake the app.
+    case 'requestAddressEncoding':
+    case 'prepareShieldedUsdcxMint':
+      return true;
     case 'decrypt':
       return decryptPermission === WalletDecryptPermission.UponRequest;
     case 'requestRecords':
