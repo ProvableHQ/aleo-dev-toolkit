@@ -14,7 +14,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CodePanel } from '@/components/CodePanel';
 import { codeExamples } from '@/lib/codeExamples';
 
-const families: AccountFamily[] = ['evm', 'solana'];
+// The wallet serves only EVM for now; Solana is planned for a later release.
+const families: AccountFamily[] = ['evm'];
 
 type SharedAccount = MultichainAccount & { owner: object; adapter: object; network: string | null };
 
@@ -97,8 +98,8 @@ export function AccountDiscovery() {
       <div className="space-y-2">
         <h1 className="h2">Shield multichain accounts</h1>
         <p className="text-muted-foreground">
-          Ask Shield's separate multichain provider to share an isolated EVM or Solana account
-          derived for the active Aleo account. The wallet owns derivation, selection, and approval.
+          Ask Shield's separate multichain provider to share an ephemeral EVM address derived for
+          the active Aleo account. The wallet owns derivation, selection, and approval.
         </p>
       </div>
       <Alert>
@@ -106,6 +107,12 @@ export function AccountDiscovery() {
           Sharing an address lets this site look up its public balances and activity. Each family is
           requested separately. Connecting or granting Aleo record access does not grant this
           feature, signing authority, or access to private keys.
+        </AlertDescription>
+      </Alert>
+      <Alert>
+        <AlertDescription>
+          The Shield wallet serves this API to official Shield sites only. A release build of the
+          wallet refuses this lab; run it on <code>localhost</code> with a dev build of the wallet.
         </AlertDescription>
       </Alert>
       <p className="body-m break-all">

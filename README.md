@@ -21,7 +21,8 @@ to update dependencies and imports.
 For wallet adapter documentation, see the [Wallet Adapter README](/packages/aleo-wallet-adapter/README.md).
 
 The standalone [Shield multichain client](docs/account-discovery.md) uses
-`window.shield.multichain.evm` / `.solana`, separately from the Aleo adapter.
+`window.shield.multichain.evm`, separately from the Aleo adapter. The wallet
+serves it to official Shield sites only; Solana is planned for a later release.
 The lab's `/accounts` page exercises account discovery; its guide maps the
 shared-core and extension/mobile follow-up work.
 

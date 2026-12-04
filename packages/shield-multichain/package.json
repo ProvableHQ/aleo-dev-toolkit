@@ -1,7 +1,7 @@
 {
   "name": "@provablehq/shield-multichain",
   "version": "0.0.0",
-  "description": "Optional Shield EVM and Solana provider client, separate from the Aleo adapter",
+  "description": "Optional client for Shield EVM ephemeral addresses, separate from the Aleo adapter",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",

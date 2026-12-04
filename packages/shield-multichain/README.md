@@ -1,7 +1,7 @@
 # @provablehq/shield-multichain
 
-Optional Shield EVM and Solana provider client, separate from the Aleo wallet
-adapter, standard, and React hook. This package has no runtime dependencies.
+Optional client for Shield's EVM ephemeral addresses, separate from the Aleo
+wallet adapter, standard, and React hook. This package has no runtime dependencies.
 
 ```ts
 import { createShieldMultichainClient } from '@provablehq/shield-multichain';
@@ -12,8 +12,9 @@ const evm = await multichain.evm.requestAccount();
 const freshEvm = await multichain.evm.requestAccount({ intent: 'new' });
 ```
 
-The injected contract is `window.shield.multichain`, version `1.0.0`, with
-optional `evm` and `solana` namespaces. Accounts returned by `requestAccount()`
+The injected contract is `window.shield.multichain` with optional `evm` and
+`solana` namespaces. The client accepts any `1.x.y` provider version and fails
+with `UNSUPPORTED` on another major version. Accounts returned by `requestAccount()`
 are **ephemeral addresses**: isolated, per-Aleo-account derived accounts (never
 Shield's internal main-seed deposit bridge addresses). The wallet owns
 derivation, account selection, and recovery.
@@ -42,11 +43,19 @@ derivation, account selection, and recovery.
 - `signMessage({ from, message })` — EIP-191 `personal_sign` (UTF-8 or hex).
   A bare 32-byte hex value (a hash) is refused, because it cannot be reviewed.
 - `signTypedData({ from, typedData })` — EIP-712 structured data signing.
-- `sendTransaction(request)` — wallet validates, simulates, signs, and
-  broadcasts an EIP-1559 transaction on `chainId`, returning the tx hash.
+- `sendTransaction(request)` — wallet validates, simulates (`eth_call`), signs,
+  and broadcasts an EIP-1559 transaction on `chainId`, returning the tx hash.
 - `signTransaction(request)` — signs an EIP-1559 transaction without
-  broadcasting, returning raw signed tx hex. Restricted by Shield core policy to
-  trusted `shield.fi` origins.
+  broadcasting, returning raw signed tx hex.
+
+Transaction requests take `from`, `chainId`, `to` and optional `data`, `value`,
+`nonce`, `gas`, `maxFeePerGas`, `maxPriorityFeePerGas`. The client drops any
+other field (such as `type` or `gasLimit`) before calling the wallet. The wallet
+refuses chains it does not know.
+
+The wallet refuses HyperCore (`HyperliquidTransaction:*`) typed data other
+than agent approval and USDC withdrawal, because it cannot show what other
+actions move.
 
 ## Solana methods (not yet available in the wallet)
 
@@ -63,11 +72,24 @@ derivation, account selection, and recovery.
 ## Lifecycle and relay transport
 
 The provider emits `accountsChanged` and `disconnect` without account data.
-Pending calls are cancelled with `ShieldMultichainError('SESSION_CHANGED')` when
-either event arrives or if the provider/namespace object is replaced. Clear
+A pending call rejects with `ShieldMultichainError('SESSION_CHANGED')` as soon
+as either event arrives. This stops the page waiting; it does not withdraw the
+request from the wallet, which closes its own review when the wallet locks or
+the account changes. A replaced provider or namespace object is detected when
+the wallet answers, and that answer is discarded with `SESSION_CHANGED`. Clear
 displayed addresses on either event.
 
-For an already-connected remote transport, `createRelayMultichainProvider(transport)`
+## Errors
+
+The client throws `ShieldMultichainError` with a `code` (`UNSUPPORTED`,
+`INVALID_RESPONSE`, `SESSION_CHANGED`) for problems it detects itself. Refusals
+from the wallet (the user rejecting, an origin that is not allowed, a refused
+hash or HyperCore action) pass through unchanged as the wallet's own `Error`.
+The wallet does not give them a stable code yet, so do not match on the
+message text.
+
+**Experimental:** no Shield wallet serves the relay transport yet. For an
+already-connected remote transport, `createRelayMultichainProvider(transport)`
 maps all `evm` and `solana` methods onto `multichain.<family>.<method>` RPC
 calls (encoding Solana `Uint8Array` payloads as base64 on the wire).
 

@@ -15,7 +15,7 @@ export const codeExamples = {
 
 const multichain = createShieldMultichainClient();
 
-// Separate provider: window.shield.multichain.evm / .solana.
+// Separate provider: window.shield.multichain.evm (official Shield sites only).
 // Accounts are isolated per Aleo account and scoped strictly to this origin.
 const existing = await multichain.evm.getAccounts();
 const evm = existing.at(-1) ?? (await multichain.evm.requestAccount());

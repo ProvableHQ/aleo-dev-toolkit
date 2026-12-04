@@ -10,10 +10,13 @@ Shield is not a general main-seed multichain wallet today: main-seed EVM and
 Solana addresses stay internal to Shield's own Deposit/Hyperlane bridge flow and
 are **not** exposed to dApps.
 
-Instead, `window.shield.multichain` exposes **ephemeral addresses**: isolated
-per-Aleo-account derived accounts (for example, HKDF-SHA-256 over the active Aleo private key using
-`shield/trading/v1/evm`, so both mnemonic and imported single-key Aleo accounts
-can deterministically recover their accounts inside Shield).
+Instead, `window.shield.multichain` exposes **ephemeral addresses**: EVM
+addresses derived from each Aleo account's private key. Shield runs
+HKDF-SHA-256 (info `shield/trading/v1/evm`) over the key's seed to get a
+12-word BIP-39 phrase, then derives address `i` at `m/44'/60'/0'/0/i`. Accounts
+from a mnemonic and accounts imported as a single private key both recover the
+same addresses. The full steps and a test vector are in shield-core's
+`docs/ephemeral-evm-derivation.md`.
 
 ## Availability (V1)
 
@@ -57,13 +60,13 @@ const txHash = await multichain.evm.sendTransaction({
 - **Explicit approval per action:** Every account disclosure, message/typed-data
   signature, and transaction requires explicit user review in Shield. Known
   protocols (such as HyperCore EIP-712 actions or Circle CCTP/xReserve calls)
-  receive rich decoded review screens; unrecognized calls render a generic
-  review screen with full parameters and a clear warning.
-- **`evm.signTransaction` core restriction:** Raw EVM transaction signing
-  without wallet broadcast is restricted by Shield core policy to trusted HTTPS
-  `shield.fi` origins (plus loopback in test builds). Use `sendTransaction`
-  when Shield should simulate and broadcast via its configured RPC for
-  `chainId`.
+  receive decoded review screens; other calls get a generic review screen
+  showing "Effect: Unknown" and the raw parameters.
+- **`sendTransaction` or `signTransaction`:** use `sendTransaction` when Shield
+  should simulate and broadcast through its own RPC for `chainId`;
+  `signTransaction` returns the signed transaction for the site to broadcast.
+- **No unreviewable HyperCore actions:** HyperCore typed data other than agent
+  approval and USDC withdrawal is refused.
 - **No blind hash signing:** `signMessage` refuses a bare 32-byte hex value,
   because the user cannot see what a hash authorizes.
 - **Payload-less invalidation events:** `accountsChanged` and `disconnect` carry
@@ -76,7 +79,8 @@ const txHash = await multichain.evm.sendTransaction({
 ## Transport separation
 
 Injected providers and mobile WebViews expose `window.shield.multichain.evm` /
-`.solana`. `createRelayMultichainProvider(transport)` maps the exact same
+`.solana`. `createRelayMultichainProvider(transport)` (experimental: no Shield wallet
+serves it yet) maps the same
 contract over a connected relay transport using `multichain.<family>.<method>`
 RPC method names and `multichain.accountsChanged` / `multichain.disconnect`
 events. Solana binary payloads (`Uint8Array`) are base64-encoded over JSON

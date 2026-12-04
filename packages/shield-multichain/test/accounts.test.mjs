@@ -473,3 +473,44 @@ test('relay unsupported errors propagate without an Aleo fallback', async () => 
     thrown => thrown === error,
   );
 });
+
+test('a newer minor version is accepted; a different major or malformed version is not', async () => {
+  for (const version of ['1.1.0', '1.0.7']) {
+    const f = fixture();
+    f.provider.version = version;
+    assert.deepEqual(
+      await createShieldMultichainClient(() => f.provider).evm.requestAccount(),
+      evm,
+    );
+  }
+  for (const version of ['0.9.0', '2.0.0', '1', '1.0', 'v1.0.0', '10.0.0', 1]) {
+    const f = fixture();
+    f.provider.version = version;
+    await assert.rejects(
+      createShieldMultichainClient(() => f.provider).evm.requestAccount(),
+      isCode('UNSUPPORTED'),
+    );
+  }
+});
+
+test('EVM transaction requests reach the wallet with only the known fields', async () => {
+  const f = fixture();
+  const client = createShieldMultichainClient(() => f.provider);
+  const request = {
+    from: evm.address,
+    chainId: 5042,
+    to: evm.address,
+    data: '0x',
+    value: '0x1',
+    type: 'eip1559',
+    gasLimit: '0x5208',
+    maxFeePerGas: undefined,
+  };
+  await client.evm.sendTransaction(request);
+  await client.evm.signTransaction(request);
+  const expected = { from: evm.address, chainId: 5042, to: evm.address, data: '0x', value: '0x1' };
+  const sent = f.calls.filter(call => call.method.endsWith('Transaction'));
+  assert.equal(sent.length, 2);
+  for (const call of sent) assert.deepEqual(call.args, [expected]);
+  assert.equal(request.type, 'eip1559');
+});

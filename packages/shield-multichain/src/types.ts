@@ -88,10 +88,7 @@ export interface EvmMultichainProvider {
   signTypedData?(request: EvmSignTypedDataRequest): Promise<Hex>;
   /** Wallet validates, simulates, signs, and broadcasts on `chainId`, returning the tx hash. */
   sendTransaction?(request: EvmTransactionRequest): Promise<Hex>;
-  /**
-   * Signs an EVM transaction without broadcasting, returning raw signed transaction hex.
-   * Restricted by wallet core policy to trusted `shield.fi` origins.
-   */
+  /** Signs an EVM transaction without broadcasting, returning raw signed transaction hex. */
   signTransaction?(request: EvmTransactionRequest): Promise<Hex>;
 }
 
@@ -174,7 +171,8 @@ export type MultichainListener = () => void;
 
 /** Optional window.shield.multichain contract. No dependency on the Aleo adapter. */
 export interface ShieldMultichainProvider {
-  readonly version: typeof SHIELD_MULTICHAIN_VERSION;
+  /** Semver. Clients accept any version with the same major as `SHIELD_MULTICHAIN_VERSION`. */
+  readonly version: string;
   readonly evm?: EvmMultichainProvider;
   readonly solana?: SolanaMultichainProvider;
   on(event: MultichainEvent, listener: MultichainListener): void;

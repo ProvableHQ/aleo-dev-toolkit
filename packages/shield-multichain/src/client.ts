@@ -19,6 +19,7 @@ import {
   type EvmCapabilities,
   type EvmMethod,
   type EvmMultichainProvider,
+  type EvmTransactionRequest,
   type MultichainEvent,
   type MultichainProviderSource,
   type RequestAccountOptions,
@@ -44,6 +45,33 @@ function sanitizeAccountOptions(
     return { intent: options.intent };
   }
   return undefined;
+}
+
+/**
+ * Same major version: the wallet may add methods in a minor release without
+ * breaking clients that were published earlier.
+ */
+function isCompatibleVersion(version: unknown): boolean {
+  const major = SHIELD_MULTICHAIN_VERSION.split('.')[0];
+  return typeof version === 'string' && new RegExp(`^${major}\\.\\d+\\.\\d+$`).test(version);
+}
+
+/**
+ * Copy only the fields the wallet accepts. The wallet rejects unknown fields,
+ * so a request built by another library (with `type`, `gasLimit`, ...) would
+ * otherwise fail with a generic error.
+ */
+function sanitizeTransactionRequest(request: EvmTransactionRequest): EvmTransactionRequest {
+  const { from, chainId, to, data, value, nonce, gas, maxFeePerGas, maxPriorityFeePerGas } =
+    request;
+  const copy: EvmTransactionRequest = { from, chainId, to };
+  if (data !== undefined) copy.data = data;
+  if (value !== undefined) copy.value = value;
+  if (nonce !== undefined) copy.nonce = nonce;
+  if (gas !== undefined) copy.gas = gas;
+  if (maxFeePerGas !== undefined) copy.maxFeePerGas = maxFeePerGas;
+  if (maxPriorityFeePerGas !== undefined) copy.maxPriorityFeePerGas = maxPriorityFeePerGas;
+  return copy;
 }
 
 function inferEvmCapabilities(namespace: EvmMultichainProvider): EvmCapabilities {
@@ -75,7 +103,7 @@ export function createShieldMultichainClient(
     const provider = source();
     const namespace = provider?.[family];
     if (
-      provider?.version !== SHIELD_MULTICHAIN_VERSION ||
+      !isCompatibleVersion(provider?.version) ||
       !namespace ||
       typeof provider.on !== 'function' ||
       typeof provider.off !== 'function'
@@ -165,7 +193,9 @@ export function createShieldMultichainClient(
               'EVM transaction submission is unavailable.',
             );
           }
-          return parseEvmTransactionHash(await namespace.sendTransaction(request));
+          return parseEvmTransactionHash(
+            await namespace.sendTransaction(sanitizeTransactionRequest(request)),
+          );
         }),
       signTransaction: request =>
         run('evm', async namespace => {
@@ -175,7 +205,9 @@ export function createShieldMultichainClient(
               'EVM transaction signing is unavailable.',
             );
           }
-          return parseEvmSignedTransaction(await namespace.signTransaction(request));
+          return parseEvmSignedTransaction(
+            await namespace.signTransaction(sanitizeTransactionRequest(request)),
+          );
         }),
     },
     solana: {

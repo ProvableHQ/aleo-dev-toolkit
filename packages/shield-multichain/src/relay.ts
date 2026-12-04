@@ -43,7 +43,12 @@ function accountParams(options?: RequestAccountOptions): unknown[] {
   return options ? [options] : [];
 }
 
-/** Expose the same namespace over a connected relay/WebView host transport. */
+/**
+ * Expose the same namespace over a connected relay/WebView host transport.
+ *
+ * @experimental No Shield host speaks this wire format yet; it may change
+ * before one does.
+ */
 export function createRelayMultichainProvider(
   transport: MultichainTransport,
 ): ShieldMultichainProvider {
