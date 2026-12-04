@@ -14,9 +14,22 @@ const freshEvm = await multichain.evm.requestAccount({ intent: 'new' });
 
 The injected contract is `window.shield.multichain`, version `1.0.0`, with
 optional `evm` and `solana` namespaces. Accounts returned by `requestAccount()`
-are isolated, per-Aleo-account derived accounts (never Shield's internal
-main-seed deposit bridge addresses). The wallet owns derivation, account
-selection, and index recovery.
+are **ephemeral addresses**: isolated, per-Aleo-account derived accounts (never
+Shield's internal main-seed deposit bridge addresses). The wallet owns
+derivation, account selection, and recovery.
+
+## Availability (V1)
+
+- **Shield sites only.** The Shield wallet serves `multichain.evm` only to the
+  official Shield sites (`swap.shield.fi`, `testnet.swap.shield.fi`,
+  `bridge.shield.fi`; dev wallet builds also allow preview deploys and
+  `localhost`). Other sites get `{ chainIds: [], methods: [] }` from
+  `getCapabilities()`, `[]` from `getAccounts()`, and every other call is
+  refused. Publishing this package does not open the API to third-party dApps.
+- **EVM only.** The `solana` namespace is defined for a later release; the
+  wallet does not inject it yet, so `multichain.solana` calls fail with
+  `UNSUPPORTED`.
+- Check `getCapabilities()` before calling a method.
 
 ## EVM methods
 
@@ -27,6 +40,7 @@ selection, and index recovery.
 - `requestAccount({ intent?: 'current' | 'new' })` — requests wallet approval to
   share an isolated EVM account. Sharing grants no signing authority.
 - `signMessage({ from, message })` — EIP-191 `personal_sign` (UTF-8 or hex).
+  A bare 32-byte hex value (a hash) is refused, because it cannot be reviewed.
 - `signTypedData({ from, typedData })` — EIP-712 structured data signing.
 - `sendTransaction(request)` — wallet validates, simulates, signs, and
   broadcasts an EIP-1559 transaction on `chainId`, returning the tx hash.
@@ -34,7 +48,7 @@ selection, and index recovery.
   broadcasting, returning raw signed tx hex. Restricted by Shield core policy to
   trusted `shield.fi` origins.
 
-## Solana methods
+## Solana methods (not yet available in the wallet)
 
 - `getCapabilities()` — returns `{ clusters, methods }`.
 - `getAccounts()` — silent read of Solana accounts already granted to this origin.

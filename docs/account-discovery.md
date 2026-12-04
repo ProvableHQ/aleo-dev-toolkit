@@ -10,10 +10,18 @@ Shield is not a general main-seed multichain wallet today: main-seed EVM and
 Solana addresses stay internal to Shield's own Deposit/Hyperlane bridge flow and
 are **not** exposed to dApps.
 
-Instead, `window.shield.multichain` exposes **isolated per-Aleo-account derived
-accounts** (for example, HKDF-SHA-256 over the active Aleo private key using
+Instead, `window.shield.multichain` exposes **ephemeral addresses**: isolated
+per-Aleo-account derived accounts (for example, HKDF-SHA-256 over the active Aleo private key using
 `shield/trading/v1/evm`, so both mnemonic and imported single-key Aleo accounts
 can deterministically recover their accounts inside Shield).
+
+## Availability (V1)
+
+The Shield wallet serves `multichain.evm` only to the official Shield sites
+(`swap.shield.fi`, `testnet.swap.shield.fi`, `bridge.shield.fi`; dev wallet
+builds also allow preview deploys and `localhost`). Other sites get empty
+capabilities, no accounts, and every other call refused. The `solana`
+namespace is not injected yet.
 
 ## Public API
 
@@ -53,9 +61,11 @@ const txHash = await multichain.evm.sendTransaction({
   review screen with full parameters and a clear warning.
 - **`evm.signTransaction` core restriction:** Raw EVM transaction signing
   without wallet broadcast is restricted by Shield core policy to trusted HTTPS
-  `shield.fi` origins (plus loopback in test builds). Third-party dApps use
-  `sendTransaction`, where Shield simulates and broadcasts via its configured
-  RPC for `chainId`.
+  `shield.fi` origins (plus loopback in test builds). Use `sendTransaction`
+  when Shield should simulate and broadcast via its configured RPC for
+  `chainId`.
+- **No blind hash signing:** `signMessage` refuses a bare 32-byte hex value,
+  because the user cannot see what a hash authorizes.
 - **Payload-less invalidation events:** `accountsChanged` and `disconnect` carry
   no addresses so switching Aleo accounts never leaks another account to a
   connected site. Pending client calls reject with `SESSION_CHANGED`.

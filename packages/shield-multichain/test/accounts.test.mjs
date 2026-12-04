@@ -36,7 +36,13 @@ function fixture() {
         calls.push({ family: 'evm', method: 'getCapabilities', args: [], receiver: this });
         return {
           chainIds: [5042],
-          methods: ['getAccounts', 'requestAccount', 'signMessage', 'signTypedData', 'sendTransaction'],
+          methods: [
+            'getAccounts',
+            'requestAccount',
+            'signMessage',
+            'signTypedData',
+            'sendTransaction',
+          ],
         };
       },
       async getAccounts() {
@@ -69,7 +75,13 @@ function fixture() {
         calls.push({ family: 'solana', method: 'getCapabilities', args: [], receiver: this });
         return {
           clusters: ['mainnet-beta'],
-          methods: ['getAccounts', 'requestAccount', 'signMessage', 'signTransaction', 'signAndSendTransaction'],
+          methods: [
+            'getAccounts',
+            'requestAccount',
+            'signMessage',
+            'signTransaction',
+            'signAndSendTransaction',
+          ],
         };
       },
       async getAccounts() {
@@ -176,6 +188,13 @@ test('validates response family and projects away unrelated fields', () => {
   for (const value of [null, {}, solana, { ...evm, address: '0x123' }, { ...evm, address: 1 }]) {
     assert.throws(() => parseMultichainAccount(value, 'evm'), isCode('INVALID_RESPONSE'));
   }
+  // A huge Base58 string is rejected by length, before any decoding.
+  const started = performance.now();
+  assert.throws(
+    () => parseMultichainAccount({ family: 'solana', address: 'z'.repeat(100_000) }, 'solana'),
+    isCode('INVALID_RESPONSE'),
+  );
+  assert.ok(performance.now() - started < 50);
   for (const address of ['0'.repeat(32), '1'.repeat(33), 'z'.repeat(44), '1'.repeat(31)]) {
     assert.throws(
       () => parseMultichainAccount({ family: 'solana', address }, 'solana'),
@@ -302,7 +321,13 @@ test('Solana capabilities, signing and submission validate responses and report 
   const client = createShieldMultichainClient(() => f.provider);
   assert.deepEqual(await client.solana.getCapabilities(), {
     clusters: ['mainnet-beta'],
-    methods: ['getAccounts', 'requestAccount', 'signMessage', 'signTransaction', 'signAndSendTransaction'],
+    methods: [
+      'getAccounts',
+      'requestAccount',
+      'signMessage',
+      'signTransaction',
+      'signAndSendTransaction',
+    ],
   });
   assert.deepEqual(await client.solana.getAccounts(), [solana]);
   const msg = await client.solana.signMessage({

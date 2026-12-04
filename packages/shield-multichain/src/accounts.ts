@@ -214,7 +214,14 @@ export function parseSolanaTransactionSignature(value: unknown): SolanaTransacti
 }
 
 function isBase58Length(input: string, expectedBytes: number): boolean {
-  if (input.length === 0 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(input)) return false;
+  // Bound the length before decoding: a huge string would grow the BigInt and
+  // block the page before it could be rejected.
+  if (
+    input.length === 0 ||
+    input.length > Math.ceil((expectedBytes * 8) / Math.log2(58)) ||
+    !/^[1-9A-HJ-NP-Za-km-z]+$/.test(input)
+  )
+    return false;
   const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
   let value = 0n;
   for (const character of input) value = value * 58n + BigInt(alphabet.indexOf(character));
