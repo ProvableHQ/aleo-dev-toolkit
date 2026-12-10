@@ -24,7 +24,8 @@ derivation, account selection, and recovery.
 - **Shield sites only.** The Shield wallet serves `multichain.evm` only to the
   official Shield sites (`swap.shield.fi`, `testnet.swap.shield.fi`,
   `bridge.shield.fi`; dev wallet builds also allow preview deploys and
-  `localhost`). Other sites get `{ chainIds: [], methods: [] }` from
+  `localhost`). Other sites get
+  `{ chainIds: [], authorizationChainIds: [], methods: [] }` from
   `getCapabilities()`, `[]` from `getAccounts()`, and every other call is
   refused. Publishing this package does not open the API to third-party dApps.
 - **EVM only.** The `solana` namespace is defined for a later release; the
@@ -34,15 +35,22 @@ derivation, account selection, and recovery.
 
 ## EVM methods
 
-- `getCapabilities()` — returns `{ chainIds, methods }` supported by the wallet.
+- `getCapabilities()` — returns `{ chainIds, authorizationChainIds, methods }`
+  supported by the wallet (`authorizationChainIds` defaults to `[]` on older
+  1.x wallet builds).
 - `getAccounts()` — silent read (no prompt) of EVM accounts already granted to
   this origin for the active Aleo account. Returns `[]` if locked, disconnected,
   or none have been shared yet.
 - `requestAccount({ intent?: 'current' | 'new' })` — requests wallet approval to
   share an isolated EVM account. Sharing grants no signing authority.
 - `signMessage({ from, message })` — EIP-191 `personal_sign` (UTF-8 or hex).
-  A bare 32-byte hex value (a hash) is refused, because it cannot be reviewed.
+  A bare 32-byte hex value (a hash) is refused unless `from` is delegated to
+  the wallet's pinned EIP-7702 delegate contract (or was delegated by Shield
+  within the last 10 minutes).
 - `signTypedData({ from, typedData })` — EIP-712 structured data signing.
+- `signAuthorization({ from, chainId, contractAddress, nonce })` — signs an
+  EIP-7702 delegation authorization for `from` on an `authorizationChainIds`
+  chain, returning a 65-byte signature hex.
 - `sendTransaction(request)` — wallet validates, simulates (`eth_call`), signs,
   and broadcasts an EIP-1559 transaction on `chainId`, returning the tx hash.
 - `signTransaction(request)` — signs an EIP-1559 transaction without

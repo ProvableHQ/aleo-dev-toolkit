@@ -19,6 +19,7 @@ import {
   type EvmCapabilities,
   type EvmMethod,
   type EvmMultichainProvider,
+  type EvmSignAuthorizationRequest,
   type EvmSignMessageRequest,
   type EvmSignTypedDataRequest,
   type EvmTransactionRequest,
@@ -84,12 +85,23 @@ function sanitizeSignTypedDataRequest(request: EvmSignTypedDataRequest): EvmSign
   return { from: request.from, typedData: request.typedData };
 }
 
+function sanitizeSignAuthorizationRequest(
+  request: EvmSignAuthorizationRequest,
+): EvmSignAuthorizationRequest {
+  return {
+    from: request.from,
+    chainId: request.chainId,
+    contractAddress: request.contractAddress,
+    nonce: request.nonce,
+  };
+}
+
 function inferEvmCapabilities(namespace: EvmMultichainProvider): EvmCapabilities {
   const methods: EvmMethod[] = [];
   for (const method of EVM_METHODS) {
     if (typeof namespace[method] === 'function') methods.push(method);
   }
-  return { chainIds: [], methods };
+  return { chainIds: [], authorizationChainIds: [], methods };
 }
 
 function inferSolanaCapabilities(namespace: SolanaMultichainProvider): SolanaCapabilities {
@@ -199,6 +211,18 @@ export function createShieldMultichainClient(
           }
           return parseEvmSignature(
             await namespace.signTypedData(sanitizeSignTypedDataRequest(request)),
+          );
+        }),
+      signAuthorization: request =>
+        run('evm', async namespace => {
+          if (typeof namespace.signAuthorization !== 'function') {
+            throw new ShieldMultichainError(
+              'UNSUPPORTED',
+              'EVM authorization signing is unavailable.',
+            );
+          }
+          return parseEvmSignature(
+            await namespace.signAuthorization(sanitizeSignAuthorizationRequest(request)),
           );
         }),
       sendTransaction: request =>

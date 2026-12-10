@@ -22,6 +22,7 @@ export const EVM_METHODS = [
   'requestAccount',
   'signMessage',
   'signTypedData',
+  'signAuthorization',
   'sendTransaction',
   'signTransaction',
 ] as const;
@@ -29,6 +30,8 @@ export type EvmMethod = (typeof EVM_METHODS)[number];
 
 export interface EvmCapabilities {
   readonly chainIds: readonly number[];
+  /** Chains `signAuthorization` accepts (empty when the wallet does not support delegation). */
+  readonly authorizationChainIds: readonly number[];
   readonly methods: readonly EvmMethod[];
 }
 
@@ -61,6 +64,14 @@ export interface EvmSignTypedDataRequest {
   typedData: EvmTypedData;
 }
 
+/** An EIP-7702 delegation of an ephemeral EVM address to `contractAddress`. */
+export interface EvmSignAuthorizationRequest {
+  from: Hex;
+  chainId: number;
+  contractAddress: Hex;
+  nonce: number;
+}
+
 /**
  * Standard EVM EIP-1559 transaction request.
  * Integer fields use decimal strings. Gas, fee, and nonce fields are optional:
@@ -86,6 +97,8 @@ export interface EvmMultichainProvider {
   requestAccount(options?: RequestAccountOptions): Promise<MultichainAccount<'evm'>>;
   signMessage?(request: EvmSignMessageRequest): Promise<Hex>;
   signTypedData?(request: EvmSignTypedDataRequest): Promise<Hex>;
+  /** Signs an EIP-7702 delegation authorization for `request.from` on `request.chainId`. */
+  signAuthorization?(request: EvmSignAuthorizationRequest): Promise<Hex>;
   /** Wallet validates, simulates, signs, and broadcasts on `chainId`, returning the tx hash. */
   sendTransaction?(request: EvmTransactionRequest): Promise<Hex>;
   /** Signs an EVM transaction without broadcasting, returning raw signed transaction hex. */
@@ -98,6 +111,7 @@ export interface EvmMultichainClient {
   requestAccount(options?: RequestAccountOptions): Promise<MultichainAccount<'evm'>>;
   signMessage(request: EvmSignMessageRequest): Promise<Hex>;
   signTypedData(request: EvmSignTypedDataRequest): Promise<Hex>;
+  signAuthorization(request: EvmSignAuthorizationRequest): Promise<Hex>;
   sendTransaction(request: EvmTransactionRequest): Promise<Hex>;
   signTransaction(request: EvmTransactionRequest): Promise<Hex>;
 }
@@ -193,6 +207,7 @@ export type MultichainMethod =
   | 'multichain.evm.requestAccount'
   | 'multichain.evm.signMessage'
   | 'multichain.evm.signTypedData'
+  | 'multichain.evm.signAuthorization'
   | 'multichain.evm.sendTransaction'
   | 'multichain.evm.signTransaction'
   | 'multichain.solana.getCapabilities'

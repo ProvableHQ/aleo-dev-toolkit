@@ -36,11 +36,13 @@ function fixture() {
         calls.push({ family: 'evm', method: 'getCapabilities', args: [], receiver: this });
         return {
           chainIds: [5042],
+          authorizationChainIds: [5042],
           methods: [
             'getAccounts',
             'requestAccount',
             'signMessage',
             'signTypedData',
+            'signAuthorization',
             'sendTransaction',
           ],
         };
@@ -59,6 +61,10 @@ function fixture() {
       },
       async signTypedData(...args) {
         calls.push({ family: 'evm', method: 'signTypedData', args, receiver: this });
+        return evmSig;
+      },
+      async signAuthorization(...args) {
+        calls.push({ family: 'evm', method: 'signAuthorization', args, receiver: this });
         return evmSig;
       },
       async sendTransaction(...args) {
@@ -258,12 +264,26 @@ test('a provider or family replacement while approval is open invalidates the ca
   await pending2;
 });
 
-test('EVM capabilities, signing, sendTransaction and signTransaction validate responses and report UNSUPPORTED', async () => {
+test('EVM capabilities, signing, signAuthorization, sendTransaction and signTransaction validate responses and report UNSUPPORTED', async () => {
   const f = fixture();
   const client = createShieldMultichainClient(() => f.provider);
+  const authRequest = {
+    from: evm.address,
+    chainId: 5042,
+    contractAddress: `0x${'77'.repeat(20)}`,
+    nonce: 0,
+  };
   assert.deepEqual(await client.evm.getCapabilities(), {
     chainIds: [5042],
-    methods: ['getAccounts', 'requestAccount', 'signMessage', 'signTypedData', 'sendTransaction'],
+    authorizationChainIds: [5042],
+    methods: [
+      'getAccounts',
+      'requestAccount',
+      'signMessage',
+      'signTypedData',
+      'signAuthorization',
+      'sendTransaction',
+    ],
   });
   assert.deepEqual(await client.evm.getAccounts(), [evm]);
   assert.equal(await client.evm.signMessage({ from: evm.address, message: 'hello' }), evmSig);
@@ -274,6 +294,7 @@ test('EVM capabilities, signing, sendTransaction and signTransaction validate re
     }),
     evmSig,
   );
+  assert.equal(await client.evm.signAuthorization(authRequest), evmSig);
   assert.equal(
     await client.evm.sendTransaction({ from: evm.address, chainId: 5042, to: evm.address }),
     evmTxHash,
@@ -286,18 +307,22 @@ test('EVM capabilities, signing, sendTransaction and signTransaction validate re
   // Fallback capability inference when getCapabilities is absent
   delete f.provider.evm.getCapabilities;
   delete f.provider.evm.signTransaction;
+  delete f.provider.evm.signAuthorization;
   assert.deepEqual(await client.evm.getCapabilities(), {
     chainIds: [],
+    authorizationChainIds: [],
     methods: ['getAccounts', 'requestAccount', 'signMessage', 'signTypedData', 'sendTransaction'],
   });
   await assert.rejects(
     client.evm.signTransaction({ from: evm.address, chainId: 5042, to: evm.address }),
     isCode('UNSUPPORTED'),
   );
+  await assert.rejects(client.evm.signAuthorization(authRequest), isCode('UNSUPPORTED'));
 
   // Invalid responses
   f.provider.evm.sendTransaction = async () => evmSig;
   f.provider.evm.signTypedData = async () => evmTxHash;
+  f.provider.evm.signAuthorization = async () => evmTxHash;
   f.provider.evm.signTransaction = async () => '0x123';
   await assert.rejects(
     client.evm.sendTransaction({ from: evm.address, chainId: 5042, to: evm.address }),
@@ -310,6 +335,7 @@ test('EVM capabilities, signing, sendTransaction and signTransaction validate re
     }),
     isCode('INVALID_RESPONSE'),
   );
+  await assert.rejects(client.evm.signAuthorization(authRequest), isCode('INVALID_RESPONSE'));
   await assert.rejects(
     client.evm.signTransaction({ from: evm.address, chainId: 5042, to: evm.address }),
     isCode('INVALID_RESPONSE'),
@@ -364,13 +390,18 @@ test('relay transport maps all EVM and Solana methods and lifecycle events', asy
       calls.push({ method, params });
       switch (method) {
         case 'multichain.evm.getCapabilities':
-          return { chainIds: [5042], methods: ['requestAccount', 'sendTransaction'] };
+          return {
+            chainIds: [5042],
+            authorizationChainIds: [5042],
+            methods: ['requestAccount', 'signAuthorization', 'sendTransaction'],
+          };
         case 'multichain.evm.getAccounts':
           return [evm];
         case 'multichain.evm.requestAccount':
           return evm;
         case 'multichain.evm.signMessage':
         case 'multichain.evm.signTypedData':
+        case 'multichain.evm.signAuthorization':
           return evmSig;
         case 'multichain.evm.sendTransaction':
           return evmTxHash;
@@ -400,11 +431,21 @@ test('relay transport maps all EVM and Solana methods and lifecycle events', asy
 
   assert.deepEqual(await client.evm.getCapabilities(), {
     chainIds: [5042],
-    methods: ['requestAccount', 'sendTransaction'],
+    authorizationChainIds: [5042],
+    methods: ['requestAccount', 'signAuthorization', 'sendTransaction'],
   });
   assert.deepEqual(await client.evm.getAccounts(), [evm]);
   assert.deepEqual(await client.evm.requestAccount({ intent: 'new' }), evm);
   assert.equal(await client.evm.signMessage({ from: evm.address, message: 'hi' }), evmSig);
+  assert.equal(
+    await client.evm.signAuthorization({
+      from: evm.address,
+      chainId: 5042,
+      contractAddress: `0x${'77'.repeat(20)}`,
+      nonce: 0,
+    }),
+    evmSig,
+  );
   assert.equal(
     await client.evm.sendTransaction({ from: evm.address, chainId: 5042, to: evm.address }),
     evmTxHash,
@@ -439,6 +480,7 @@ test('relay transport maps all EVM and Solana methods and lifecycle events', asy
       'multichain.evm.getAccounts',
       'multichain.evm.requestAccount',
       'multichain.evm.signMessage',
+      'multichain.evm.signAuthorization',
       'multichain.evm.sendTransaction',
       'multichain.evm.signTransaction',
       'multichain.solana.requestAccount',
@@ -448,7 +490,7 @@ test('relay transport maps all EVM and Solana methods and lifecycle events', asy
     ],
   );
   assert.deepEqual(calls[2].params, [{ intent: 'new' }]);
-  assert.equal(calls[7].params[0].message, Buffer.from([9, 8]).toString('base64'));
+  assert.equal(calls[8].params[0].message, Buffer.from([9, 8]).toString('base64'));
 
   const response = deferred();
   transport.request = () => response.promise;
@@ -515,33 +557,63 @@ test('EVM transaction requests reach the wallet with only the known fields', asy
   assert.equal(request.type, 'eip1559');
 });
 
-test('EVM signMessage and signTypedData forward only known fields', async () => {
+test('EVM signMessage, signTypedData, and signAuthorization forward only known fields', async () => {
   const f = fixture();
   const client = createShieldMultichainClient(() => f.provider);
   const messageRequest = { from: evm.address, message: 'hello', extra: 'drop-me' };
   const typedData = { domain: {}, types: {}, primaryType: 'Test', message: {} };
   const typedDataRequest = { from: evm.address, typedData, extra: 'drop-me' };
+  const authRequest = {
+    from: evm.address,
+    chainId: 5042,
+    contractAddress: `0x${'77'.repeat(20)}`,
+    nonce: 2,
+    extra: 'drop-me',
+  };
 
   await client.evm.signMessage(messageRequest);
   await client.evm.signTypedData(typedDataRequest);
+  await client.evm.signAuthorization(authRequest);
 
   assert.deepEqual(f.calls[0].args, [{ from: evm.address, message: 'hello' }]);
   assert.deepEqual(f.calls[1].args, [{ from: evm.address, typedData }]);
+  assert.deepEqual(f.calls[2].args, [
+    {
+      from: evm.address,
+      chainId: 5042,
+      contractAddress: `0x${'77'.repeat(20)}`,
+      nonce: 2,
+    },
+  ]);
   assert.equal(messageRequest.extra, 'drop-me');
   assert.equal(typedDataRequest.extra, 'drop-me');
+  assert.equal(authRequest.extra, 'drop-me');
 });
 
-test('capabilities ignore unknown future methods and clusters but reject non-strings', async () => {
+test('capabilities default missing authorizationChainIds, ignore unknown future methods, and reject invalid values', async () => {
   const f = fixture();
   const client = createShieldMultichainClient(() => f.provider);
+  // Older 1.x wallet build omitting authorizationChainIds
   f.provider.evm.getCapabilities = async () => ({
     chainIds: [5042, 4663],
-    authorizationChainIds: [5042, 4663],
-    methods: ['getAccounts', 'signMessage', 'signAuthorization'],
+    methods: ['getAccounts', 'signMessage', 'futureEvmMethod'],
   });
   assert.deepEqual(await client.evm.getCapabilities(), {
     chainIds: [5042, 4663],
+    authorizationChainIds: [],
     methods: ['getAccounts', 'signMessage'],
+  });
+
+  // Newer wallet build with authorizationChainIds + signAuthorization + unknown future method
+  f.provider.evm.getCapabilities = async () => ({
+    chainIds: [5042, 4663],
+    authorizationChainIds: [5042, 4663],
+    methods: ['getAccounts', 'signMessage', 'signAuthorization', 'futureEvmMethod'],
+  });
+  assert.deepEqual(await client.evm.getCapabilities(), {
+    chainIds: [5042, 4663],
+    authorizationChainIds: [5042, 4663],
+    methods: ['getAccounts', 'signMessage', 'signAuthorization'],
   });
 
   f.provider.solana.getCapabilities = async () => ({
@@ -553,8 +625,16 @@ test('capabilities ignore unknown future methods and clusters but reject non-str
     methods: ['requestAccount'],
   });
 
-  f.provider.evm.getCapabilities = async () => ({ chainIds: [5042], methods: [123] });
-  await assert.rejects(client.evm.getCapabilities(), isCode('INVALID_RESPONSE'));
+  for (const invalid of [
+    { chainIds: [5042], methods: [123] },
+    { chainIds: [5042], authorizationChainIds: 'not-an-array', methods: [] },
+    { chainIds: [5042], authorizationChainIds: [0], methods: [] },
+    { chainIds: [5042], authorizationChainIds: [-1], methods: [] },
+    { chainIds: [5042], authorizationChainIds: [1.5], methods: [] },
+  ]) {
+    f.provider.evm.getCapabilities = async () => invalid;
+    await assert.rejects(client.evm.getCapabilities(), isCode('INVALID_RESPONSE'));
+  }
 
   f.provider.solana.getCapabilities = async () => ({ clusters: [null], methods: [] });
   await assert.rejects(client.solana.getCapabilities(), isCode('INVALID_RESPONSE'));
