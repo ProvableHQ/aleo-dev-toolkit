@@ -19,6 +19,8 @@ import {
   type EvmCapabilities,
   type EvmMethod,
   type EvmMultichainProvider,
+  type EvmSignMessageRequest,
+  type EvmSignTypedDataRequest,
   type EvmTransactionRequest,
   type MultichainEvent,
   type MultichainProviderSource,
@@ -74,6 +76,14 @@ function sanitizeTransactionRequest(request: EvmTransactionRequest): EvmTransact
   return copy;
 }
 
+function sanitizeSignMessageRequest(request: EvmSignMessageRequest): EvmSignMessageRequest {
+  return { from: request.from, message: request.message };
+}
+
+function sanitizeSignTypedDataRequest(request: EvmSignTypedDataRequest): EvmSignTypedDataRequest {
+  return { from: request.from, typedData: request.typedData };
+}
+
 function inferEvmCapabilities(namespace: EvmMultichainProvider): EvmCapabilities {
   const methods: EvmMethod[] = [];
   for (const method of EVM_METHODS) {
@@ -126,10 +136,12 @@ export function createShieldMultichainClient(
     const events: MultichainEvent[] = ['accountsChanged', 'disconnect'];
     for (const event of events) provider.on(event, invalidate);
     try {
-      const result = await Promise.race([
-        call(namespace as Family extends 'evm' ? EvmMultichainProvider : SolanaMultichainProvider),
-        cancelled,
-      ]);
+      const pending = call(
+        namespace as Family extends 'evm' ? EvmMultichainProvider : SolanaMultichainProvider,
+      );
+      // If `cancelled` wins the race, a later wallet rejection must not surface as unhandled.
+      pending.catch(() => {});
+      const result = await Promise.race([pending, cancelled]);
       if (stale || source() !== provider || provider[family] !== namespace) {
         throw new ShieldMultichainError(
           'SESSION_CHANGED',
@@ -173,7 +185,9 @@ export function createShieldMultichainClient(
           if (typeof namespace.signMessage !== 'function') {
             throw new ShieldMultichainError('UNSUPPORTED', 'EVM message signing is unavailable.');
           }
-          return parseEvmSignature(await namespace.signMessage(request));
+          return parseEvmSignature(
+            await namespace.signMessage(sanitizeSignMessageRequest(request)),
+          );
         }),
       signTypedData: request =>
         run('evm', async namespace => {
@@ -183,7 +197,9 @@ export function createShieldMultichainClient(
               'EVM typed-data signing is unavailable.',
             );
           }
-          return parseEvmSignature(await namespace.signTypedData(request));
+          return parseEvmSignature(
+            await namespace.signTypedData(sanitizeSignTypedDataRequest(request)),
+          );
         }),
       sendTransaction: request =>
         run('evm', async namespace => {

@@ -91,10 +91,13 @@ export function parseEvmCapabilities(value: unknown): EvmCapabilities {
   }
   const methods: EvmMethod[] = [];
   for (const method of raw.methods) {
-    if (typeof method !== 'string' || !EVM_METHOD_SET.has(method)) {
-      throw new ShieldMultichainError('INVALID_RESPONSE', 'Wallet returned an unknown EVM method.');
+    if (typeof method !== 'string') {
+      throw new ShieldMultichainError('INVALID_RESPONSE', 'Wallet returned an invalid EVM method.');
     }
-    methods.push(method as EvmMethod);
+    // Ignore methods added by newer 1.x wallet releases so older clients keep working.
+    if (EVM_METHOD_SET.has(method)) {
+      methods.push(method as EvmMethod);
+    }
   }
   return { chainIds, methods };
 }
@@ -114,23 +117,27 @@ export function parseSolanaCapabilities(value: unknown): SolanaCapabilities {
   }
   const clusters: SolanaCluster[] = [];
   for (const cluster of raw.clusters) {
-    if (typeof cluster !== 'string' || !SOLANA_CLUSTER_SET.has(cluster)) {
+    if (typeof cluster !== 'string') {
       throw new ShieldMultichainError(
         'INVALID_RESPONSE',
-        'Wallet returned an unknown Solana cluster.',
+        'Wallet returned an invalid Solana cluster.',
       );
     }
-    clusters.push(cluster as SolanaCluster);
+    if (SOLANA_CLUSTER_SET.has(cluster)) {
+      clusters.push(cluster as SolanaCluster);
+    }
   }
   const methods: SolanaMethod[] = [];
   for (const method of raw.methods) {
-    if (typeof method !== 'string' || !SOLANA_METHOD_SET.has(method)) {
+    if (typeof method !== 'string') {
       throw new ShieldMultichainError(
         'INVALID_RESPONSE',
-        'Wallet returned an unknown Solana method.',
+        'Wallet returned an invalid Solana method.',
       );
     }
-    methods.push(method as SolanaMethod);
+    if (SOLANA_METHOD_SET.has(method)) {
+      methods.push(method as SolanaMethod);
+    }
   }
   return { clusters, methods };
 }

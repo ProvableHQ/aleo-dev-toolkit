@@ -514,3 +514,71 @@ test('EVM transaction requests reach the wallet with only the known fields', asy
   for (const call of sent) assert.deepEqual(call.args, [expected]);
   assert.equal(request.type, 'eip1559');
 });
+
+test('EVM signMessage and signTypedData forward only known fields', async () => {
+  const f = fixture();
+  const client = createShieldMultichainClient(() => f.provider);
+  const messageRequest = { from: evm.address, message: 'hello', extra: 'drop-me' };
+  const typedData = { domain: {}, types: {}, primaryType: 'Test', message: {} };
+  const typedDataRequest = { from: evm.address, typedData, extra: 'drop-me' };
+
+  await client.evm.signMessage(messageRequest);
+  await client.evm.signTypedData(typedDataRequest);
+
+  assert.deepEqual(f.calls[0].args, [{ from: evm.address, message: 'hello' }]);
+  assert.deepEqual(f.calls[1].args, [{ from: evm.address, typedData }]);
+  assert.equal(messageRequest.extra, 'drop-me');
+  assert.equal(typedDataRequest.extra, 'drop-me');
+});
+
+test('capabilities ignore unknown future methods and clusters but reject non-strings', async () => {
+  const f = fixture();
+  const client = createShieldMultichainClient(() => f.provider);
+  f.provider.evm.getCapabilities = async () => ({
+    chainIds: [5042, 4663],
+    authorizationChainIds: [5042, 4663],
+    methods: ['getAccounts', 'signMessage', 'signAuthorization'],
+  });
+  assert.deepEqual(await client.evm.getCapabilities(), {
+    chainIds: [5042, 4663],
+    methods: ['getAccounts', 'signMessage'],
+  });
+
+  f.provider.solana.getCapabilities = async () => ({
+    clusters: ['mainnet-beta', 'localnet'],
+    methods: ['requestAccount', 'futureMethod'],
+  });
+  assert.deepEqual(await client.solana.getCapabilities(), {
+    clusters: ['mainnet-beta'],
+    methods: ['requestAccount'],
+  });
+
+  f.provider.evm.getCapabilities = async () => ({ chainIds: [5042], methods: [123] });
+  await assert.rejects(client.evm.getCapabilities(), isCode('INVALID_RESPONSE'));
+
+  f.provider.solana.getCapabilities = async () => ({ clusters: [null], methods: [] });
+  await assert.rejects(client.solana.getCapabilities(), isCode('INVALID_RESPONSE'));
+});
+
+test('a wallet rejection after SESSION_CHANGED does not trigger unhandledRejection', async t => {
+  const unhandled = [];
+  const onUnhandled = reason => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => process.off('unhandledRejection', onUnhandled));
+
+  const f = fixture();
+  let rejectCall;
+  f.provider.evm.requestAccount = () =>
+    new Promise((_resolve, reject) => {
+      rejectCall = reject;
+    });
+  const pending = assert.rejects(
+    createShieldMultichainClient(() => f.provider).evm.requestAccount(),
+    isCode('SESSION_CHANGED'),
+  );
+  f.emit('disconnect');
+  await pending;
+  rejectCall(new Error('Closed after disconnect'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(unhandled, []);
+});
