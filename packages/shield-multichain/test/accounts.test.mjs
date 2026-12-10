@@ -4,6 +4,7 @@ import {
   createShieldMultichainClient,
   createRelayMultichainProvider,
   getInjectedShieldMultichainProvider,
+  isShieldMultichainError,
   parseMultichainAccount,
   SHIELD_MULTICHAIN_VERSION,
   ShieldMultichainError,
@@ -203,16 +204,54 @@ test('validates response family and projects away unrelated fields', () => {
   }
 });
 
-test('rejections preserve the wallet error and remove temporary listeners', async () => {
+test('rejections normalize known wallet error codes, preserve unknown errors, and remove temporary listeners', async () => {
   const f = fixture();
-  const rejection = Object.assign(new Error('Declined'), { code: 4001 });
+  const client = createShieldMultichainClient(() => f.provider);
+
+  // Unknown error passes through unchanged.
+  const unknownError = new Error('Unexpected node glitch');
   f.provider.evm.requestAccount = async () => {
-    throw rejection;
+    throw unknownError;
+  };
+  await assert.rejects(client.evm.requestAccount(), error => error === unknownError);
+  assert.equal(f.listenerCount(), 0);
+
+  // EIP-1193 numeric code normalizes to ShieldMultichainError with cause.
+  const eip1193 = Object.assign(new Error('Declined'), { code: 4001 });
+  f.provider.evm.requestAccount = async () => {
+    throw eip1193;
   };
   await assert.rejects(
-    createShieldMultichainClient(() => f.provider).evm.requestAccount(),
-    error => error === rejection,
+    client.evm.requestAccount(),
+    error =>
+      isShieldMultichainError(error, 'USER_REJECTED') &&
+      error.message === 'Declined' &&
+      error.cause === eip1193,
   );
+  assert.equal(f.listenerCount(), 0);
+
+  // Stable Shield string codes normalize directly.
+  for (const code of [
+    'USER_REJECTED',
+    'UNAUTHORIZED',
+    'UNSUPPORTED_CHAIN',
+    'INVALID_REQUEST',
+    'BUSY',
+    'TRANSACTION_FAILED',
+  ]) {
+    const walletRefusal = Object.assign(new Error(`Refused: ${code}`), { code });
+    f.provider.evm.requestAccount = async () => {
+      throw walletRefusal;
+    };
+    await assert.rejects(
+      client.evm.requestAccount(),
+      error =>
+        isShieldMultichainError(error, code) &&
+        error.message === `Refused: ${code}` &&
+        error.cause === walletRefusal,
+    );
+  }
+  assert.equal(isShieldMultichainError(unknownError), false);
   assert.equal(f.listenerCount(), 0);
 });
 
@@ -470,7 +509,7 @@ test('relay unsupported errors propagate without an Aleo fallback', async () => 
   });
   await assert.rejects(
     createShieldMultichainClient(() => provider).solana.requestAccount(),
-    thrown => thrown === error,
+    thrown => isShieldMultichainError(thrown, 'UNSUPPORTED') && thrown.cause === error,
   );
 });
 

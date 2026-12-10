@@ -81,12 +81,19 @@ displayed addresses on either event.
 
 ## Errors
 
-The client throws `ShieldMultichainError` with a `code` (`UNSUPPORTED`,
-`INVALID_RESPONSE`, `SESSION_CHANGED`) for problems it detects itself. Refusals
-from the wallet (the user rejecting, an origin that is not allowed, a refused
-hash or HyperCore action) pass through unchanged as the wallet's own `Error`.
-The wallet does not give them a stable code yet, so do not match on the
-message text.
+The client throws `ShieldMultichainError` with a stable `code` (checkable via
+`isShieldMultichainError(error, code?)`):
+
+- **Client-detected:** `UNSUPPORTED`, `INVALID_RESPONSE`, `SESSION_CHANGED`.
+- **Wallet refusals:** `USER_REJECTED` (EIP-1193 `4001`), `UNAUTHORIZED`
+  (`4100` — origin not allowed, account not shared, or wallet not connected),
+  `UNSUPPORTED_CHAIN` (`4901`/`4902` — unsupported chain or cross-network
+  mismatch), `INVALID_REQUEST` (malformed payload or refused hash/typed data),
+  `BUSY` (too many pending requests), and `TRANSACTION_FAILED` (simulation
+  revert, nonce mismatch, or broadcast failure).
+
+Normalized wallet errors keep the original error on `error.cause`. Errors
+without a recognized code pass through unchanged.
 
 **Experimental:** no Shield wallet serves the relay transport yet. For an
 already-connected remote transport, `createRelayMultichainProvider(transport)`

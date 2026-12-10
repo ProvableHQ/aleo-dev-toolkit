@@ -1,4 +1,5 @@
 import {
+  normalizeWalletError,
   parseEvmCapabilities,
   parseEvmSignature,
   parseEvmSignedTransaction,
@@ -149,6 +150,8 @@ export function createShieldMultichainClient(
         );
       }
       return result;
+    } catch (error) {
+      throw normalizeWalletError(error);
     } finally {
       for (const event of events) provider.off(event, invalidate);
     }
