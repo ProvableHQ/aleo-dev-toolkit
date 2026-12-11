@@ -25,6 +25,7 @@ export const SHIELD_MULTICHAIN_ERROR_CODES = [
   'INVALID_REQUEST',
   'BUSY',
   'TRANSACTION_FAILED',
+  'TRANSACTION_UNKNOWN',
 ] as const;
 
 export type ShieldMultichainErrorCode = (typeof SHIELD_MULTICHAIN_ERROR_CODES)[number];
@@ -43,18 +44,28 @@ const EIP1193_CODE_MAP: Readonly<Record<number, ShieldMultichainErrorCode>> = {
 export class ShieldMultichainError extends Error {
   name = 'ShieldMultichainError';
   public readonly cause?: unknown;
+  /**
+   * The signed transaction's hash. Set with `TRANSACTION_UNKNOWN`: the
+   * transaction may have reached the network, so look it up before a retry.
+   */
+  public readonly hash?: `0x${string}`;
 
   constructor(
     public readonly code: ShieldMultichainErrorCode,
     message: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; hash?: `0x${string}` },
   ) {
     super(message);
     if (options && 'cause' in options) {
       this.cause = options.cause;
     }
+    if (options?.hash !== undefined) {
+      this.hash = options.hash;
+    }
   }
 }
+
+const TRANSACTION_HASH = /^0x[0-9a-fA-F]{64}$/;
 
 export function isShieldMultichainError(
   error: unknown,
@@ -89,7 +100,15 @@ export function normalizeWalletError(error: unknown): unknown {
           (error as { message: string }).message
         ? (error as { message: string }).message
         : `Shield multichain request failed (${code}).`;
-  return new ShieldMultichainError(code, message, { cause: error });
+  const rawHash = (error as { hash?: unknown }).hash;
+  const hash =
+    typeof rawHash === 'string' && TRANSACTION_HASH.test(rawHash)
+      ? (rawHash as `0x${string}`)
+      : undefined;
+  return new ShieldMultichainError(code, message, {
+    cause: error,
+    ...(hash === undefined ? {} : { hash }),
+  });
 }
 
 const EVM_METHOD_SET = new Set<string>(EVM_METHODS);

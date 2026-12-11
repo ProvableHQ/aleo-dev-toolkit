@@ -238,6 +238,7 @@ test('rejections normalize known wallet error codes, preserve unknown errors, an
     'INVALID_REQUEST',
     'BUSY',
     'TRANSACTION_FAILED',
+    'TRANSACTION_UNKNOWN',
   ]) {
     const walletRefusal = Object.assign(new Error(`Refused: ${code}`), { code });
     f.provider.evm.requestAccount = async () => {
@@ -251,6 +252,30 @@ test('rejections normalize known wallet error codes, preserve unknown errors, an
         error.cause === walletRefusal,
     );
   }
+  // An unknown broadcast outcome keeps the transaction hash to look up.
+  const hash = `0x${'ab'.repeat(32)}`;
+  const unknownOutcome = Object.assign(new Error('Outcome unknown'), {
+    code: 'TRANSACTION_UNKNOWN',
+    hash,
+  });
+  f.provider.evm.requestAccount = async () => {
+    throw unknownOutcome;
+  };
+  await assert.rejects(
+    client.evm.requestAccount(),
+    error => isShieldMultichainError(error, 'TRANSACTION_UNKNOWN') && error.hash === hash,
+  );
+  // A malformed hash is dropped rather than passed on.
+  f.provider.evm.requestAccount = async () => {
+    throw Object.assign(new Error('Outcome unknown'), {
+      code: 'TRANSACTION_UNKNOWN',
+      hash: 'not-a-hash',
+    });
+  };
+  await assert.rejects(
+    client.evm.requestAccount(),
+    error => isShieldMultichainError(error, 'TRANSACTION_UNKNOWN') && error.hash === undefined,
+  );
   assert.equal(isShieldMultichainError(unknownError), false);
   assert.equal(f.listenerCount(), 0);
 });

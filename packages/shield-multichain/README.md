@@ -89,8 +89,13 @@ The client throws `ShieldMultichainError` with a stable `code` (checkable via
   (`4100` — origin not allowed, account not shared, or wallet not connected),
   `UNSUPPORTED_CHAIN` (`4901`/`4902` — unsupported chain or cross-network
   mismatch), `INVALID_REQUEST` (malformed payload or refused hash/typed data),
-  `BUSY` (too many pending requests), and `TRANSACTION_FAILED` (simulation
-  revert, nonce mismatch, or broadcast failure).
+  `BUSY` (too many pending requests), `TRANSACTION_FAILED` (simulation
+  revert, nonce mismatch, or a broadcast the network refused), and
+  `TRANSACTION_UNKNOWN` (the broadcast timed out or lost its connection after
+  signing: the transaction may still land).
+- **Unknown broadcast outcome:** a `TRANSACTION_UNKNOWN` error carries the
+  signed transaction's hash on `error.hash`. Look it up before you retry, or
+  the retry can send a second transaction.
 
 Normalized wallet errors keep the original error on `error.cause`. Errors
 without a recognized code pass through unchanged.
