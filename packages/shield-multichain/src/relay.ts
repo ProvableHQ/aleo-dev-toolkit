@@ -68,6 +68,8 @@ export function createRelayMultichainProvider(
         parseEvmSignature(await transport.request('multichain.evm.signMessage', [request])),
       signTypedData: async request =>
         parseEvmSignature(await transport.request('multichain.evm.signTypedData', [request])),
+      signAuthorization: async request =>
+        parseEvmSignature(await transport.request('multichain.evm.signAuthorization', [request])),
       sendTransaction: async request =>
         parseEvmTransactionHash(
           await transport.request('multichain.evm.sendTransaction', [request]),

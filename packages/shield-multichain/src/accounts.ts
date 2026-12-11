@@ -66,6 +66,20 @@ export function parseMultichainAccounts<Family extends AccountFamily>(
   return value.map(item => parseMultichainAccount(item, family));
 }
 
+function parseChainIdList(value: unknown, errorMessage: string): number[] {
+  if (!Array.isArray(value)) {
+    throw new ShieldMultichainError('INVALID_RESPONSE', errorMessage);
+  }
+  const chainIds: number[] = [];
+  for (const id of value) {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+      throw new ShieldMultichainError('INVALID_RESPONSE', errorMessage);
+    }
+    chainIds.push(id);
+  }
+  return chainIds;
+}
+
 export function parseEvmCapabilities(value: unknown): EvmCapabilities {
   const raw = value as Partial<EvmCapabilities> | null;
   if (
@@ -79,16 +93,14 @@ export function parseEvmCapabilities(value: unknown): EvmCapabilities {
       'Wallet returned invalid EVM capabilities.',
     );
   }
-  const chainIds: number[] = [];
-  for (const id of raw.chainIds) {
-    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
-      throw new ShieldMultichainError(
-        'INVALID_RESPONSE',
-        'Wallet returned an invalid EVM chain ID.',
-      );
-    }
-    chainIds.push(id);
-  }
+  const chainIds = parseChainIdList(raw.chainIds, 'Wallet returned an invalid EVM chain ID.');
+  const authorizationChainIds =
+    raw.authorizationChainIds === undefined
+      ? []
+      : parseChainIdList(
+          raw.authorizationChainIds,
+          'Wallet returned an invalid EVM authorization chain ID.',
+        );
   const methods: EvmMethod[] = [];
   for (const method of raw.methods) {
     if (typeof method !== 'string') {
@@ -99,7 +111,7 @@ export function parseEvmCapabilities(value: unknown): EvmCapabilities {
       methods.push(method as EvmMethod);
     }
   }
-  return { chainIds, methods };
+  return { chainIds, authorizationChainIds, methods };
 }
 
 export function parseSolanaCapabilities(value: unknown): SolanaCapabilities {
