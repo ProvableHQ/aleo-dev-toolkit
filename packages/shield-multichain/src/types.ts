@@ -35,6 +35,14 @@ export interface EvmCapabilities {
   readonly methods: readonly EvmMethod[];
 }
 
+/**
+ * What a wallet's `getCapabilities()` may return. Wallets released before
+ * EIP-7702 support omit `authorizationChainIds`; the client reports `[]`.
+ */
+export type EvmProviderCapabilities = Omit<EvmCapabilities, 'authorizationChainIds'> & {
+  readonly authorizationChainIds?: readonly number[];
+};
+
 export interface EvmTypedDataField {
   readonly name: string;
   readonly type: string;
@@ -91,7 +99,7 @@ export interface EvmTransactionRequest {
 }
 
 export interface EvmMultichainProvider {
-  getCapabilities?(): Promise<EvmCapabilities>;
+  getCapabilities?(): Promise<EvmProviderCapabilities>;
   /** Silent read of accounts already granted to this origin. Never prompts or leaks unshared accounts. */
   getAccounts?(): Promise<readonly MultichainAccount<'evm'>[]>;
   requestAccount(options?: RequestAccountOptions): Promise<MultichainAccount<'evm'>>;
